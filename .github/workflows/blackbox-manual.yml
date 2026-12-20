@@ -1,0 +1,48 @@
+name: Blackbox browser smoke (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: Public Zupfnoter application URL
+        required: true
+        default: https://znts.zupfnoter.de
+        type: string
+      handbook_url:
+        description: Public handbook URL
+        required: true
+        default: https://docs.zupfnoter.de
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: 'true'
+      ZN_BASE_URL: ${{ inputs.app_url }}
+      ZN_HANDBOOK_URL: ${{ inputs.handbook_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run public browser checks and list skipped acceptance cases
+        run: npm test
+      - name: Upload evidence and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blackbox-browser-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: warn
